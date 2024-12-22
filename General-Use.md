@@ -1,5 +1,3 @@
-#### General Use
-
 *blessy* performs two tasks: 
 
 1. Create the DoCo class 
