@@ -1,5 +1,3 @@
-#### Custom use 
-
 There can be several scenarios where users would prefer **NOT** to use annotations directly fetched from the main *blessy* wrapper, which can be done with the alternative blessy.usingCustomAnnotation() wrapper: 
 
 1. Using user-provided annotations
