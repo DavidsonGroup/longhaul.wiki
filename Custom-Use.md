@@ -63,7 +63,7 @@ domain_df <- filtered_df %>%
 tx_count <- read.table("example_transcript_count.txt")
 
 # Fetch transcript annotation from the UCSC browser
-tx_df <- blessy.getDomainTrack("hg38", "wgEncodeGencodeCompV44")
+tx_df <- blessy.getTranscriptTrack("hg38", "wgEncodeGencodeCompV44")
 
 # Perform blessy using custom annotations
 blessy_outs_custom <- blessy.usingCustomAnnotation(tx_df, domain_df, tx_count)
