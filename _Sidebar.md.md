@@ -1,3 +1,0 @@
-- [Home](Home)
-- [General Use](General-Use)
-- [Functions and Use Cases](Functions-and-Use-Cases)
