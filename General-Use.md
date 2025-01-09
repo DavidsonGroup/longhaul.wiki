@@ -14,7 +14,7 @@ Based on these tasks, the wrapper function of *blessy* requires transcript and p
 
 ```R
 # Wrapper function for blessy
-blessy_outs <- blessy(genomeAssembly, transcriptAnnotation, domainAnnotation, transcriptCount, coordinates = TRUE)
+blessy_outs <- blessy(genomeAssembly, transcriptAnnotation, domainAnnotation, transcriptCount, unique_domain = FALSE, coordinates = TRUE)
 ```
 
 **genomeAssembly** - A string specifying the UCSC assembly identifier used for the two transcriptAnnotation and domainAnnotation below. This string corresponds to the identifier which can be found at the end of the 'Assembly' option in the [UCSC Table Browser](https://genome.ucsc.edu/cgi-bin/hgTables), or the 'Database' seen in the 'Data format description' page of a specific track. (e.g., "hg38").
@@ -25,7 +25,9 @@ blessy_outs <- blessy(genomeAssembly, transcriptAnnotation, domainAnnotation, tr
 
 **transcriptCount** - An R data frame containing RNA-Seq transcript count. The first column must be named 'TranscriptID' storing string values of transcript identifiers, and the IDs must be compatible with what found in transcriptAnnotation. Other columns are considered numeric count across different biological samples.
 
-**coordinates** - A boolean value to decide if the coordinates of protein domains would be kept in the final DoCo string or not. Generally, setting this value to FALSE further deduplicates and reduces the number of DoCo values in a given dataset. Default is set to TRUE. 
+**unique_domain** - A logical value indicating whether to deduplicate domains by keeping only unique domain values per transcript. Setting this value to TRUE reduces the number of unique DoCo values in a given annotation. Default is set to FALSE. 
+
+**coordinates** - A boolean value to decide if the coordinates of protein domains would be kept in the final DoCo string or not. Generally, setting this value to FALSE further deduplicates and reduces the number of unique DoCo values in a given annotation. Default is set to TRUE. 
 
 **NOTE**: We highly recommend using the GENCODE or NCBI RefSeq tracks for transcript annotation and UniProt or Pfam tracks for domain annotation, as *blessy* is tailored around these annotations.
 
