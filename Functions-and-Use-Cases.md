@@ -16,7 +16,14 @@ Here, we outline the component functions of blessy along with use-cases and argu
 
 </div>
 
-##### Fetch Annotation Tracks: blessy.getTranscriptTrack(genomeAssembly, transcriptAnnotation) and blessy.getDomainTrack(genomeAssembly, domainAnnotation)
+<br>
+
+<hr style="border: 1px solid #000;">
+
+#### 1. Fetch Annotation Tracks: 
+
+*blessy.getTranscriptTrack(genomeAssembly, transcriptAnnotation)* and *blessy.getDomainTrack(genomeAssembly, domainAnnotation)*
+
 The purpose of these two functions is for retrieving UCSC annotations. As transcript and domain tracks often have different syntax on the UCSC Database, each function is designed to a different track type. Both functions require two arguments: an assembly identifier and an annotation identifier, which correspond to the 'Assembly' and 'Table' options in the [UCSC Table Browser](https://genome.ucsc.edu/cgi-bin/hgTables) respectively. Again, we highly recommend using the GENCODE or NCBI RefSeq tracks for transcript annotation and UniProt or Pfam tracks for domain annotation. The output of blessy.getTranscriptTrack() and blessy.getDomainTrack() are annotations stored in BED-like R data frames.
 
 ```R
@@ -37,7 +44,120 @@ head(transcript_annotation)
 ```
 
 
-##### Convert BED-like R Data Frame to GRangesList: blessy.dfToGRangesList(annotation_df)
+
+There can be several scenarios where users would prefer **NOT** to use annotations directly fetched from the UCSC Genome Browser: 
+
+a. Using user-provided annotations
+
+To run *blessy* using annotations **NOT** from UCSC, user must ensure that their provided annotations are first read into BED12-like R data frames. The data frame must include the following columns:
+
+**chrom**- Chromosome or scaffold name of the feature.
+
+**chromStart** - Start coordinate on the chromosome or scaffold for the feature considered.
+
+**chromEnd** - End coordinate on the chromosome or scaffold for the feature considered.
+
+**blockCount** - Number of blocks (exon for transcripts, domain-block for domains) on the line of the BED-like data frame.
+
+**blockSizes** - List of values separated by commas corresponding to the size of the blocks (the number of values must correspond to that of the 'blockCount').
+
+**blockStarts** - List of values separated by commas corresponding to the starting coordinates of the blocks, coordinates calculated relative to those present in the chromStart column (the number of values must correspond to that of the 'blockCount').
+
+**thickStart** - **(for transcript only)** Start coordinate of the coding sequence of the transcript.
+
+**thickEnd** - **(for transcript only)** End coordinate of the coding sequence of the transcript.
+
+**geneName** - **(for transcript only)** Identifier of the gene the transcript belongs to.
+
+For GTF annotations, *blessy* offers the function **blessy.GTFtoBEDdf()** to convert a GTF file into the required BED-like format. For example, user can choose a given annotation track from [GENCODE](gencodegenes.org/human) and load it as below: 
+
+```R
+customTranscriptAnnotation <- blessy.GTFtoBEDdf("path/to/gencode.v47.basic.annotation.gtf", geneID = FALSE)
+```
+
+*blessy* can run on this annotation via the blessy.usingCustomAnnotation() custom wrapper to define the DoCo class and aggregate the provided transcript count:
+
+```R
+blessy_outs_custom <- blessy.usingCustomAnnotation(customTranscriptAnnotation, DomainAnnotation, transcriptCount, unique_domain = FALSE, coordinates = TRUE)
+```
+**customTranscriptAnnotation** - A BED-like data frame or a GRangesList representing transcript annotation with required columns/information. 
+
+**customDomainAnnotation** - A BED-like data frame or a GRangesList representing domain annotation with required columns/information. 
+
+**transcriptCount** - An R data frame containing RNA-Seq transcript count. The first column must be named 'TranscriptID' storing string values of transcript identifiers. Other columns are considered numeric count across different biological samples.
+
+**unique_domain** - A logical value indicating whether to further deduplicate domains by keeping only unique domains per transcript. Default is set to FALSE. 
+
+**coordinates** - A boolean value to decide if the coordinates of protein domains would be kept in the final DoCo string or not. Generally, setting this value to FALSE further deduplicates and reduces the number of DoCo values in a given dataset. Default is set to TRUE.
+
+In this example, we worked with the Basic gene annotation GTF of the GENCODE human annotation Release 47. To acess the GTF, click [here](https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_47/gencode.v47.basic.annotation.gtf.gz).
+
+```R
+# Load library
+library(longhaul)
+
+# Load count
+tx_count <- read.table("example_transcript_count.txt")
+
+# Get domain annotation via blessy
+domain_df <- blessy.getDomainTrack("hg38", "unipDomain")
+
+# Load and convert the GTF transcript annotation
+tx_df <- blessy.GTFtoDataFrame("gencode.v47.basic.annotation.gtf", geneID = T)
+
+# Run blessy using custom annotation 
+gtf_run <- blessy.usingCustomAnnotation(tx_df, domain_df, tx_count)
+doco_count <- gtf_run$doco_count
+doco_dict <- gtf_run$doco_dict
+
+```
+
+<br>
+
+b. Using multiple tracks for transcript or domain annotations
+
+Users can choose to retrieve multiple domain annotation tracks via blessy.getDomainTrack() (see [Functions and Use Cases](#functions-and-use-cases)), and integrate these domain tracks into one comprehensive domain annotation using simple R commands. Once the final annotation data frame is created, it can be use as an input to blessy.usingCustomAnnotation().
+
+```R
+
+# Load library
+library(longhaul)
+library(dplyr)
+
+# Fetch domain tracks from the UCSC Genome Browser
+unipDomain <- blessy.getDomainTrack("hg38", "unipDomain")
+unipInterest <- blessy.getDomainTrack("hg38", "unipInterest")
+
+# Combine the two data frames
+combined_df <- bind_rows(unipDomain, unipInterest)
+
+# Filter out rows containing "Disordered"
+filtered_df <- combined_df %>% 
+  filter(!grepl("Disordered", name)) 
+
+# Sort 
+domain_df <- filtered_df %>% 
+  arrange(chrom, chromStart) 
+
+# Load transcript count
+tx_count <- read.table("example_transcript_count.txt")
+
+# Fetch transcript annotation from the UCSC browser
+tx_df <- blessy.getTranscriptTrack("hg38", "wgEncodeGencodeCompV44")
+
+# Perform blessy using custom annotations
+blessy_outs_custom <- blessy.usingCustomAnnotation(tx_df, domain_df, tx_count)
+
+```
+
+<br>
+
+<hr style="border: 1px solid #000;">
+
+
+#### 2. Convert BED-like R Data Frame to GRangesList: 
+
+*blessy.dfToGRangesList(annotation_df)*
 
 blessy.dfToGRangesList takes in a BED-like annotation data frame and convert it into a big GRanges object, based on the columns 'chrom', 'chromStart', 'chromEnd', and 'strand'. Next, this single GRanges objects will be splitted into a GRangesList where each GRanges object correspond to a transcript or a domain in the initial annotation using this function.
 
@@ -91,7 +211,15 @@ GRanges object with 1 range and 7 metadata columns:
 
 ```
 
-##### Map Domain to Transcript: blessy.mapDomainToTranscript(transcript_GRL, domain_GRL, transcript_annotation, domain_annotation)
+<br>
+
+<hr style="border: 1px solid #000;">
+
+
+#### 3. Map Domain to Transcript: 
+
+*blessy.mapDomainToTranscript(transcript_GRL, domain_GRL, transcript_annotation, domain_annotation)*
+
 This function serves to map the domains that intersect each transcript based on genomic coordinates. The function takes in the two GRangesLists of domain and transcript, and find their coordinate overlaps using the findOverlaps() function of GenomicRanges. findOverlaps() returns index pairs of matching domains and transcripts, which is used to join columns of the initial transcript and domain annotations based on matching features. The return object of this function is a mapping data frame with information on transcript and its matched domains.
 
 ```R
@@ -142,7 +270,14 @@ head(mapping_df)
 3           0        100
 ```
 
-##### Add Block Coordinates to Mapping Data Frame: blessy.addStartsEnds(mapping_df)
+<br>
+
+<hr style="border: 1px solid #000;">
+
+#### 4. Add Block Coordinates to Mapping Data Frame: 
+
+*blessy.addStartsEnds(mapping_df)*
+
 This function adds several columns needed for the domain deduplication process to the input mapping data frame, based on existing columns. More specifically, this functions creates exonStarts and exonEnds columns corresponding to the start and end genomic coordinates of exons within a transcript, and likewise for its domains with blockStarts and blockEnds. 
 
 ```R
@@ -170,7 +305,13 @@ head(mapping_df)
 
 ```
 
-##### Domain Mapping Deduplication: blessy.domainDeduplication()
+<br>
+
+<hr style="border: 1px solid #000;">
+
+#### 5. Domain Mapping Deduplication: 
+*blessy.domainDeduplication()*
+
 While the blessy.mapDomainToTranscript function allows for finding coordinate overlaps between domains and transcripts, non-exact matches that incorrectly assigns a domain to a transcript can happen. In the figure below, given a hypothetical transcript A, only domain 1 to domain 4 (D1-D4) should be considered correct matches for transcript A. For D5, we observe a non-consecutive exon match. The first D6 block does not align to an exon and while both blocks aligns with consecutive exons, the second block of D7 exhibited a gap to the left-hand side. Similarly, first block alignment of D8 showed overflown. The blessy.domainDeduplication function thus aims to remove D5 to D8 from this hypothetical domain-transcript mapping, using the 'exonStarts', 'exonEnds', 'blockStarts', 'blockEnds' columns created by blessy.addStartsEnds.
 
 ![domainDedup_concept](https://github.com/user-attachments/assets/05738ed6-6bd8-400d-ab16-4ccde0d3e718)
@@ -199,14 +340,21 @@ mapped_df <- blessy.mapDomainToTranscript(tx_grangesList, domain_grangesList, tx
 starts_ends_df <- blessy.addStartsEnds(mapped_df)
   
 # Deduplicate domain mappings
-deduplicated_df <- blessy.domainDeduplication(starts_ends_df)
+deduplicated_df <- blessy.domainDeduplication(starts_ends_df, unique_domain = FALSE)
 
 > unique(deduplicated_df$Domain)
 [1] "D1" "D2" "D3" "D4"
 ```
 
-##### Domain Phasing: blessy.domainPhasing(mapping_df)
-The blessy.domainPhasing() generates the DoCo string of transcripts with matched domains and includes them to the input mapping data frame. The function iterates through the domains in each transcript based on their coordinates and strand direction, and output the DoCo string in a new 'DoCo' column. [FUTURE WORK]: The function offers the option to either include genomic coordinates of each domain in the DoCo string or not, affecting the number of DoCo class for transcript aggregation. 
+<br>
+
+<hr style="border: 1px solid #000;">
+
+#### 6. Domain Phasing: 
+
+*blessy.domainPhasing(mapping_df)*
+
+The blessy.domainPhasing() generates the DoCo string of transcripts with matched domains and includes them to the input mapping data frame. The function iterates through the domains in each transcript based on their coordinates and strand direction, and output the DoCo string in a new 'DoCo' column. 
 
 ```R
 # Example domain mapping data frame
@@ -233,7 +381,14 @@ head(mapping_df)
 3 tx2        NA      chr2        3000     3100 +      geneB ;;; geneB                                           
 ```
 
-##### Create Phasing Dictionary: blessy.createPhasingDictionary(mapping_df, transcript_annotation)
+<br>
+
+<hr style="border: 1px solid #000;">
+
+#### 7. Create Phasing Dictionary: 
+
+*blessy.createPhasingDictionary(mapping_df, transcript_annotation)*
+
 This function summarizes the hierarchical relationship between Gene, DoCo and transcript for transcripts with and without matched domains, in the chosen annotation. The function requires the data frame consisting mapped transcripts, and the initial transcript annotation for handling unmapped transcripts. The output of the function is a data frame with 'Gene', 'DoCo' and 'Transcript' columns, which will be used to aggregate transcripts belonging to the same DoCo in a given RNA-Seq transcript count.
 
 ```R
@@ -261,7 +416,14 @@ head(phasing_dict)
 3        tx3                           ;;; geneC             geneC
 ```
 
-##### Create DoCo Count from Transcript Count: blessy.createDoCoCount(phasing_dict, transcriptCount)
+<br>
+
+<hr style="border: 1px solid #000;">
+
+#### 8. Create DoCo Count from Transcript Count: 
+
+*blessy.createDoCoCount(phasing_dict, transcriptCount)*
+
 This function aggregates an input transcript count to acquire DoCo-level count. Transcripts are grouped based on their DoCo assignment from an input dictionary data frame, and counts are summed across biological samples. Transcripts not found in the dictionary are grouped into the DoCo class ";;;". For the transcript count input, the first column must be named 'TranscriptID' storing string values of transcript identifiers. Other columns are considered numeric count across different biological samples.
 
 ```R
